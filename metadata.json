@@ -1,0 +1,6 @@
+{
+  "name": "Cadence — Daily Discipline",
+  "description": "A tactile multi-month daily discipline dashboard for tracking sleep, hydration, focus, and daily habits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

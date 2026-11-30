@@ -1,0 +1,274 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // --- Master Gate Parent Helper ---
+    function ownsParentUser(userId) {
+      let userDoc = get(/databases/$(database)/documents/users/$(userId));
+      return userDoc != null && userDoc.data.uid == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'campaignTitle',
+          'campaignStartDate',
+          'campaignMonths',
+          'theme',
+          'seededDefaults',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'campaignTitle',
+          'campaignStartDate',
+          'campaignMonths',
+          'theme',
+          'seededDefaults',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.campaignTitle is string
+        && data.campaignTitle.size() >= 1
+        && data.campaignTitle.size() <= 80
+        && isValidDateKey(data.campaignStartDate)
+        && data.campaignMonths is int
+        && data.campaignMonths in [1, 2, 3, 6, 12]
+        && data.theme is string
+        && data.theme in ['light', 'dark']
+        && data.seededDefaults is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId, habitId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'title',
+          'category',
+          'targetLabel',
+          'iconKey',
+          'trackType',
+          'targetValue',
+          'stepValue',
+          'unit',
+          'sortOrder',
+          'archived',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'title',
+          'category',
+          'targetLabel',
+          'iconKey',
+          'trackType',
+          'targetValue',
+          'stepValue',
+          'unit',
+          'sortOrder',
+          'archived',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == habitId
+        && isValidId(data.id)
+        && data.id.size() <= 64
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.userId.size() <= 128
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.category is string
+        && data.category in ['Recovery', 'Hydration', 'Mental', 'Focus', 'Physical', 'Nutrition', 'Routine', 'Growth']
+        && data.targetLabel is string
+        && data.targetLabel.size() >= 1
+        && data.targetLabel.size() <= 40
+        && data.iconKey is string
+        && data.iconKey in ['moon', 'droplets', 'shield', 'book', 'dumbbell', 'apple', 'sunrise', 'pen', 'check', 'clock', 'flame', 'heart']
+        && data.trackType is string
+        && data.trackType in ['boolean', 'numeric']
+        && (data.targetValue is int || data.targetValue is float)
+        && data.targetValue >= 1
+        && data.targetValue <= 1000
+        && (data.stepValue is int || data.stepValue is float)
+        && data.stepValue >= 0.1
+        && data.stepValue <= 100
+        && data.unit is string
+        && data.unit.size() <= 16
+        && data.sortOrder is int
+        && data.sortOrder >= 0
+        && data.sortOrder <= 1000
+        && data.archived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyLog(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'dateKey',
+          'userId',
+          'completedHabitIds',
+          'progressMap',
+          'note',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'dateKey',
+          'userId',
+          'completedHabitIds',
+          'progressMap',
+          'note',
+          'updatedAt'
+        ])
+        && isValidDateKey(data.dateKey)
+        && data.dateKey == dateKey
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.userId.size() <= 128
+        && data.completedHabitIds is list
+        && data.completedHabitIds.size() <= 50
+        && (data.completedHabitIds.size() == 0 || (data.completedHabitIds[0] is string && data.completedHabitIds[0].size() <= 64))
+        && data.progressMap is map
+        && data.progressMap.size() <= 50
+        && data.note is string
+        && data.note.size() <= 280
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['campaignTitle', 'campaignStartDate', 'campaignMonths', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['seededDefaults', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /habits/{habitId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(habitId) && isOwner(userId) && ownsParentUser(userId);
+        allow list: if isVerifiedUser() && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(habitId)
+          && isOwner(userId)
+          && isValidHabit(incoming(), userId, habitId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsParentUser(userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(habitId)
+          && isOwner(userId)
+          && isValidHabit(incoming(), userId, habitId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && ownsParentUser(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'targetLabel', 'iconKey', 'trackType', 'targetValue', 'stepValue', 'unit', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(habitId) && isOwner(userId) && ownsParentUser(userId);
+      }
+
+      match /dailyLogs/{dateKey} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId) && ownsParentUser(userId);
+        allow list: if isVerifiedUser() && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidDailyLog(incoming(), userId, dateKey)
+          && incoming().updatedAt == request.time
+          && ownsParentUser(userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidDailyLog(incoming(), userId, dateKey)
+          && incoming().dateKey == existing().dateKey
+          && incoming().userId == existing().userId
+          && incoming().updatedAt == request.time
+          && ownsParentUser(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedHabitIds', 'progressMap', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['completedHabitIds', 'progressMap', 'note', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId) && ownsParentUser(userId);
+      }
+    }
+  }
+}

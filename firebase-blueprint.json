@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User discipline campaign settings and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "campaignTitle": {
+          "type": "string",
+          "description": "Title of the multi-month discipline campaign.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "campaignStartDate": {
+          "type": "string",
+          "description": "ISO date YYYY-MM-DD when the campaign started.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "campaignMonths": {
+          "type": "integer",
+          "description": "Planned duration in months (1, 2, 3, 6, or 12)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "Preferred UI color theme."
+        },
+        "seededDefaults": {
+          "type": "boolean",
+          "description": "Whether default discipline habits have been initialized."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "campaignTitle",
+        "campaignStartDate",
+        "campaignMonths",
+        "theme",
+        "seededDefaults",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DisciplineHabit": {
+      "title": "DisciplineHabit",
+      "description": "A daily discipline task or target tracked by the user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Habit document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Name of the daily discipline task.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Recovery", "Hydration", "Mental", "Focus", "Physical", "Nutrition", "Routine", "Growth"],
+          "description": "Discipline domain category."
+        },
+        "targetLabel": {
+          "type": "string",
+          "description": "Concise human-readable daily target.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "iconKey": {
+          "type": "string",
+          "enum": ["moon", "droplets", "shield", "book", "dumbbell", "apple", "sunrise", "pen", "check", "clock", "flame", "heart"],
+          "description": "Icon identifier for UI rendering."
+        },
+        "trackType": {
+          "type": "string",
+          "enum": ["boolean", "numeric"],
+          "description": "Whether the habit is a binary check-off or numeric progress."
+        },
+        "targetValue": {
+          "type": "number",
+          "description": "Numeric target value (1 for boolean habits)."
+        },
+        "stepValue": {
+          "type": "number",
+          "description": "Increment step size for numeric habits."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit suffix such as L, h, min, or pages.",
+          "maxLength": 16
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display sort index."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Whether the habit is paused/archived."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of habit creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last habit update."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "category",
+        "targetLabel",
+        "iconKey",
+        "trackType",
+        "targetValue",
+        "stepValue",
+        "unit",
+        "sortOrder",
+        "archived",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Daily check-off record and numeric progress for a given YYYY-MM-DD date.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "description": "Date key in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completedHabitIds": {
+          "type": "array",
+          "description": "List of habit IDs completed on this date."
+        },
+        "progressMap": {
+          "type": "object",
+          "description": "Map of habitId to numeric progress achieved on this date."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional daily reflection note.",
+          "maxLength": 280
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "dateKey",
+        "userId",
+        "completedHabitIds",
+        "progressMap",
+        "note",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user discipline profile and campaign configuration."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/DisciplineHabit" },
+      "description": "User-owned daily discipline tasks."
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Daily check-offs and progress logs keyed by YYYY-MM-DD."
+    }
+  }
+}
